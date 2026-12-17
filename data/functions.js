@@ -723,12 +723,14 @@ function loadParams() {
     const params = new URLSearchParams(window.location.search);
 
     // --- Helpers ---
-    function findRunewordByName(name) {
+    function findRunewordByName(name, slot) {
         if (!name) return null;
         const n = String(name).trim().toLowerCase();
         for (let k in runewordProperties) {
             const rp = runewordProperties[k];
             if (!rp) continue;
+			const isSlotMatch = rp.allowedCategories.includes(slot);
+			if (!isSlotMatch) continue; // skip runeword variations that aren't valid for the current slot, eg. phoenix in the offhand slot should skip the first weapon variant
             if ((rp.name && rp.name.toLowerCase() === n) || k.toLowerCase() === n) return rp;
         }
         return null;
@@ -740,9 +742,16 @@ function loadParams() {
     }
 
 
-	// --- Basic stats & skills ---
+    // --- Basic stats & skills ---
     let spent_skillpoints = 0;
     const param_level = Math.floor(Math.max(1, Math.min(99, ~~params.get("level"))));
+    const param_diff = ~~params.get("difficulty");
+    var param_quests = ~~params.get("quests");
+    var param_run = ~~params.get("running");
+	let param_str = Math.floor(Math.max(0, ~~params.get("strength")));
+	let param_dex = Math.floor(Math.max(0, ~~params.get("dexterity")));
+	let param_vit = Math.floor(Math.max(0, ~~params.get("vitality")));
+	let param_ene = Math.floor(Math.max(0, ~~params.get("energy")));
     const param_url = ~~params.get("url");
     const param_coupling = params.has("coupling") ? params.get("coupling") : 1;
     const param_synthwep = params.has("synthwep") ? params.get("synthwep") : 1;
@@ -755,6 +764,21 @@ function loadParams() {
     const param_mercenary = params.has("mercenary") ? params.get("mercenary").split(",") : "none";
     const param_irongolem = params.has("irongolem") ? params.get("irongolem") : "none";
     const param_selected = params.has("selected") ? params.get("selected").split(",") : [" ­ ­ ­ ­ Skill 1"," ­ ­ ­ ­ Skill 2"];
+	const parseSynthPayload = slot => {
+		if (!params.has(`synth_${slot}`)) return null;
+		try {
+			const raw = params.get(`synth_${slot}`);
+			return raw ? JSON.parse(raw) : null;
+		} catch (err) {
+			console.warn(`loadParams: failed to parse synth payload for ${slot}`, err);
+			return null;
+		}
+	};
+	const param_synth_payloads = {
+		weapon: parseSynthPayload("weapon"),
+		offhand: parseSynthPayload("offhand")
+	};
+	const param_synth_panel_slot = params.has("synth_panel_slot") ? params.get("synth_panel_slot") : "weapon";
 
 
     // --- Apply stats ---
@@ -965,7 +989,7 @@ if (rarity === "rw" || name.includes(" - ")) {
 
             // Robustly find the runeword object (works if keys or display name are used)
             const runewordObj =
-                (typeof findRunewordByName === "function" && findRunewordByName(rwName))
+                (typeof findRunewordByName === "function" && findRunewordByName(rwName, slot))
                 || runewordProperties[rwName]
                 || runewordProperties[rwName.toLowerCase()];
 
@@ -1208,9 +1232,48 @@ if (rarity === "rw" || name.includes(" - ")) {
 
 		// Ensure base damage reflects ethereal status (match live equip behavior)
 		try {
-			refreshBaseDamageFromBase(eq);
+			const baseKey = canonicalBaseKey(eq.base);
+			if (baseKey && bases[baseKey]) {
+				const multEth = (eq && eq.ethereal) ? 1.5 : 1;
+				if (typeof bases[baseKey].base_damage_min !== 'undefined') {
+					eq.base_damage_min = Math.max(0, Math.ceil(multEth * bases[baseKey].base_damage_min));
+				}
+				if (typeof bases[baseKey].base_damage_max !== 'undefined') {
+					eq.base_damage_max = Math.max(0, Math.ceil(multEth * bases[baseKey].base_damage_max));
+				}
+				try { /* console.debug("DBG:loadParams normalize base", {slot:slot, ethereal:eq.ethereal, baseKey:baseKey, base_min:eq.base_damage_min, base_max:eq.base_damage_max}); */ } catch(e) {}
+			}
 		} catch (e) { console.error("loadParams normalization failed for slot", slot, e); }
     }
+
+	// --- Synth Builder ---
+	const hasSynthPayload = !!(param_synth_payloads.weapon || param_synth_payloads.offhand);
+	if (hasSynthPayload) {
+		LIVE_SYNTH_STATE.preferredPanelSlot = param_synth_panel_slot === "offhand" ? "offhand" : "weapon";
+		LIVE_SYNTH_STATE.activePanelSlot = LIVE_SYNTH_STATE.preferredPanelSlot;
+
+		if (typeof syncLiveSynthBuilderDropdownOptions === "function") {
+			syncLiveSynthBuilderDropdownOptions();
+		}
+
+		for (let slot of ["weapon", "offhand"]) {
+			if (param_synth_payloads[slot]) {
+				applyLiveSynthUrlPayload(slot, param_synth_payloads[slot]);
+			}
+		}
+
+		for (let slot of ["weapon", "offhand"]) {
+			const payload = param_synth_payloads[slot];
+			const dropdown = document.getElementById(`dropdown_${slot}`);
+			if (payload && payload.builderSelected && dropdown) {
+				dropdown.value = LIVE_SYNTH_BUILDER_OPTION_VALUE;
+			}
+		}
+
+		if (typeof updateLiveSynthPanelVisibility === "function") {
+			updateLiveSynthPanelVisibility();
+		}
+	}
 
 
 	// --- Charms ---
@@ -7923,6 +7986,9 @@ for (let slot of [
   const eq = equipped[slot];
   if (!eq || eq.name === "none") continue;
 
+	// Synthesized items are serialized through dedicated synth payload params.
+	if (eq.synth === true) continue;
+
   // --- Runewords ---
   if (eq.rarity === "rw") {
     const rwName = (eq.custom && eq.custom.name) || eq.name || "";
@@ -7971,6 +8037,17 @@ for (let slot of [
 		params.set("custom_" + slot, JSON.stringify(eq.custom));
 	}
 }
+
+		for (let slot of ["weapon", "offhand"]) {
+			const synthPayload = buildLiveSynthUrlPayload(slot);
+			if (synthPayload) {
+				params.set(`synth_${slot}`, JSON.stringify(synthPayload));
+			}
+		}
+
+		if (params.has("synth_weapon") || params.has("synth_offhand")) {
+			params.set("synth_panel_slot", LIVE_SYNTH_STATE.preferredPanelSlot === "offhand" ? "offhand" : "weapon");
+		}
 
 
 
@@ -12491,6 +12568,101 @@ const LIVE_SYNTH_BUILDER_OPTION_LABEL = "Synth Maker";
 
 function getLiveSynthPropId(prop) {
 	return `${prop.key}::${formatLiveSynthPropValue(prop.value, prop.key)}::${prop.source || ""}`;
+}
+
+function getEmptyLiveSynthPanelControls() {
+	return { baseName: "", donorNames: ["", "", "", "", ""] };
+}
+
+function normalizeLiveSynthDonorNames(donorNames) {
+	const normalized = Array.isArray(donorNames) ? donorNames.slice(0, 5) : [];
+	while (normalized.length < 5) {
+		normalized.push("");
+	}
+	return normalized.map(name => typeof name === "string" ? name : "");
+}
+
+function filterLiveSynthProperties(props) {
+	const excludedPrefixes = ["img", "base", "twoHanded", "name", "req_", "type"];
+	const excludedKeys = new Set(["name", "type", "base", "img", "req_level"]);
+	return (props || []).filter(p => {
+		if (!p || !p.key) return false;
+		if (excludedKeys.has(p.key)) return false;
+		if (excludedPrefixes.some(prefix => p.key.startsWith(prefix))) return false;
+		return true;
+	});
+}
+
+function buildLiveSynthUrlPayload(slot) {
+	if (slot !== "weapon" && slot !== "offhand") return null;
+	const dropdown = document.getElementById(`dropdown_${slot}`);
+	const eq = equipped[slot] || {};
+	const panelControls = LIVE_SYNTH_STATE.panelControls[slot] || getEmptyLiveSynthPanelControls();
+	const baseName = panelControls.baseName || eq.synth_base_name || "";
+	const donorNames = normalizeLiveSynthDonorNames(
+		(panelControls.donorNames && panelControls.donorNames.some(Boolean)) ? panelControls.donorNames : (eq.synth_donor_names || [])
+	);
+	const selectedPropIds = Array.from(LIVE_SYNTH_STATE.selectedPropIds[slot] || []);
+	const selectionInitialized = !!LIVE_SYNTH_STATE.selectionInitialized[slot];
+	const builderSelected = !!(dropdown && dropdown.value === LIVE_SYNTH_BUILDER_OPTION_VALUE);
+	const hasMeaningfulState = builderSelected || !!baseName || donorNames.some(Boolean) || eq.synth === true || selectionInitialized || selectedPropIds.length > 0;
+
+	if (!hasMeaningfulState) return null;
+
+	return {
+		baseName,
+		donorNames,
+		selectedPropIds,
+		selectionInitialized,
+		builderSelected
+	};
+}
+
+function applyLiveSynthUrlPayload(slot, payload) {
+	if ((slot !== "weapon" && slot !== "offhand") || !payload || typeof payload !== "object") return;
+
+	const panelControls = {
+		baseName: typeof payload.baseName === "string" ? payload.baseName : "",
+		donorNames: normalizeLiveSynthDonorNames(payload.donorNames)
+	};
+	const selectedPropIds = new Set(Array.isArray(payload.selectedPropIds) ? payload.selectedPropIds : []);
+	const selectionInitialized = !!payload.selectionInitialized;
+
+	LIVE_SYNTH_STATE.panelControls[slot] = panelControls;
+	LIVE_SYNTH_STATE.selectedPropIds[slot] = new Set(selectedPropIds);
+	LIVE_SYNTH_STATE.selectionInitialized[slot] = selectionInitialized;
+
+	if (!panelControls.baseName) {
+		LIVE_SYNTH_STATE.knownPropIds[slot] = new Set(selectedPropIds);
+		LIVE_SYNTH_STATE.appliedBaseNames[slot] = "";
+		return;
+	}
+
+	const slotItems = getLiveSynthPanelItems();
+	const baseItem = slotItems.find(item => item && item.name === panelControls.baseName) || null;
+	if (!baseItem) {
+		LIVE_SYNTH_STATE.appliedBaseNames[slot] = "";
+		return;
+	}
+
+	const donorItems = panelControls.donorNames
+		.filter((name, idx, arr) => name && arr.indexOf(name) === idx && name !== panelControls.baseName)
+		.map(name => slotItems.find(item => item && item.name === name))
+		.filter(Boolean);
+
+	const allProps = filterLiveSynthProperties(getLiveSynthPanelProperties([baseItem, ...donorItems]));
+	const currentIds = new Set(allProps.map(getLiveSynthPropId));
+	LIVE_SYNTH_STATE.knownPropIds[slot] = currentIds;
+
+	let selectedProps = allProps;
+	if (selectionInitialized) {
+		selectedProps = allProps.filter(prop => selectedPropIds.has(getLiveSynthPropId(prop)));
+	}
+
+	applyLiveSynthSelection(slot, baseItem, donorItems, selectedProps);
+	LIVE_SYNTH_STATE.selectedPropIds[slot] = selectionInitialized ? new Set(selectedProps.map(getLiveSynthPropId)) : new Set(currentIds);
+	LIVE_SYNTH_STATE.selectionInitialized[slot] = true;
+	LIVE_SYNTH_STATE.appliedBaseNames[slot] = baseItem.name;
 }
 
 function readLiveSynthPanelControlsFromDom() {

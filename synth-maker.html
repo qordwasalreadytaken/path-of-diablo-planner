@@ -7,18 +7,21 @@
   <link rel="shortcut icon" type="image/x-icon" href="./images/pod.ico">
   <!-- External scripts moved to end of body for proper load order -->
   <style>
+    @font-face {
+      font-family: d2;
+      src: url("./fonts/D2Medium.ttf");
+    }
+
+    @font-face {
+      font-family: armory;
+      src: url("./fonts/D2Light.ttf");
+    }
+
     :root {
-      --bg-0: #0a0a0a;
-      --bg-1: #1a1a1a;
-      --bg-2: #2a2a2a;
-      --panel: rgba(20, 20, 20, 0.95);
-      --line: #4a4a4a;
-      --text: #d0d0c8;
-      --muted: #8a8a80;
-      --gold: #9a8860;
-      --teal: #7a7a70;
-      --accent: #cc3322;
-      --ok: #8a8860;
+      --text: #b6b1a7;
+      --muted: #9c978d;
+      --gold: #eee2ce;
+      --accent: #b08c4b;
     }
 
     * {
@@ -29,54 +32,92 @@
       margin: 0;
       min-height: 100vh;
       color: var(--text);
-      font-family: "Trebuchet MS", Verdana, sans-serif;
-      background: #0a0a0a;
+      font: 18px/1.5 armory, sans-serif;
+      background: #0d0d0d;
     }
 
-    .shell {
-      width: min(1200px, 94vw);
-      margin: 2rem auto;
-      display: grid;
-      gap: 1rem;
-      grid-template-columns: 1.3fr 1fr;
+    :focus-visible {
+      outline: 2px solid #e6c27a;
+      outline-offset: 3px;
     }
 
-    .panel {
-      background: var(--panel);
-      border: 2px solid var(--line);
-      box-shadow: inset 0 0 0 1px rgba(200, 200, 200, 0.1), 0 8px 16px rgba(0, 0, 0, 0.8);
-      padding: 1rem;
-      backdrop-filter: blur(0px);
+    .page {
+      max-width: 1370px;
+      margin: 24px auto 50px;
+      padding: 0 20px;
     }
 
     .hero {
-      grid-column: 1 / -1;
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 1rem;
+      position: relative;
+      text-align: center;
+      padding: 25px 30px;
+      background: url("./images/small-border-back.gif") center repeat;
+      box-shadow: inset 0 0 10px #000;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: url("./images/small-border-top-left.gif") left top no-repeat,
+        url("./images/small-border-top-right.gif") right top no-repeat,
+        url("./images/small-border-top.gif") left top repeat-x,
+        url("./images/small-border-bottom.gif") left bottom repeat-x,
+        url("./images/small-border-left.gif") left top repeat-y,
+        url("./images/small-border-right.gif") right top repeat-y;
     }
 
     .hero h1 {
-      margin: 0;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      font-size: clamp(1.2rem, 2.2vw, 2.1rem);
-      color: var(--gold);
+      margin: 2px 0 4px;
+      color: #f2e8d6;
+      font: 32px d2, sans-serif;
+      text-shadow: 0 1px #000, 0 0 8px #000;
     }
 
     .hero p {
-      margin: 0.4rem 0 0;
-      color: var(--muted);
-      font-size: 0.95rem;
+      margin: 0;
     }
 
-    .stats-pill {
-      border: 1px solid var(--gold);
-      padding: 0.35rem 0.75rem;
-      font-size: 0.9rem;
-      color: var(--gold);
-      white-space: nowrap;
+    .between-section {
+      height: 4px;
+      background: url("./images/in-between-back.gif") center repeat-x;
+    }
+
+    .shell {
+      position: relative;
+      display: grid;
+      align-items: start;
+      gap: 16px;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+      /* The bottom border artwork is 98px tall and overlays the content. */
+      padding: 36px 30px 114px;
+      background: #000;
+      box-shadow: inset 0 1px 4px #000, 0 0 8px #000;
+    }
+
+    .shell::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: url("./images/border-top-left.gif") left top no-repeat,
+        url("./images/border-top-right.gif") right top no-repeat,
+        url("./images/border-bottom-left.gif") left bottom no-repeat,
+        url("./images/border-bottom-right.gif") right bottom no-repeat,
+        url("./images/border-top-mid.gif") left top repeat-x,
+        url("./images/border-bottom.gif") left bottom repeat-x,
+        url("./images/border-left.gif") left top repeat-y,
+        url("./images/border-right.gif") right top repeat-y;
+    }
+
+    .panel {
+      min-width: 0;
+      padding: 15px;
+      background: linear-gradient(#24221e, #151411);
+      border: 1px solid #54493a;
+      box-shadow: inset 0 0 12px #000;
     }
 
     .selectors {
@@ -97,26 +138,30 @@
       color: var(--gold);
     }
 
+    .panel h2 {
+      font-size: 22px;
+    }
+
     .selector-row {
       display: grid;
-      grid-template-columns: auto 1fr auto;
+      grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 0.6rem;
       align-items: center;
-      border: 1px solid rgba(120, 120, 110, 0.5);
+      border: 1px solid #403a30;
       padding: 0.55rem;
-      background: rgba(30, 30, 25, 0.85);
+      background: #24211b;
     }
 
     .selector-row label {
       font-weight: bold;
-      color: var(--teal);
+      color: #c7bdab;
       min-width: 52px;
     }
 
     select {
       width: 100%;
-      border: 1px solid #5a5a50;
-      background: #0f0f0a;
+      border: 1px solid #67583e;
+      background: #151411;
       color: var(--text);
       padding: 0.5rem;
       font-size: 0.92rem;
@@ -136,8 +181,8 @@
 
     .properties-section {
       margin-top: 0.6rem;
-      border: 1px solid rgba(120, 120, 110, 0.4);
-      background: rgba(15, 15, 10, 0.7);
+      border: 1px solid #403a30;
+      background: #151411;
       overflow: hidden;
     }
 
@@ -147,7 +192,7 @@
       justify-content: space-between;
       cursor: pointer;
       padding: 0.5rem 0.6rem;
-      background: rgba(40, 40, 35, 0.8);
+      background: #211e19;
       border: none;
       width: 100%;
       color: var(--muted);
@@ -157,11 +202,11 @@
     }
 
     .properties-toggle:hover {
-      background: rgba(60, 60, 50, 0.9);
+      background: #40321e;
     }
 
     .properties-toggle.open {
-      background: rgba(70, 70, 60, 0.9);
+      background: #40321e;
       color: var(--gold);
     }
 
@@ -185,7 +230,7 @@
     .properties-list.open {
       max-height: 500px;
       padding: 0.5rem 0.6rem;
-      border-top: 1px solid rgba(120, 120, 110, 0.4);
+      border-top: 1px solid #403a30;
     }
 
     .property-checkbox {
@@ -229,9 +274,9 @@
 
     .hover-tooltip-preview {
       margin-top: 0.45rem;
-      border: 2px solid #5a4a3a;
-      background: linear-gradient(180deg, rgba(10, 10, 8, 0.98), rgba(20, 20, 15, 0.98));
-      box-shadow: inset 0 0 0 1px rgba(140, 120, 80, 0.25), 0 4px 12px rgba(0, 0, 0, 0.9);
+      border: 1px solid #54493a;
+      background: #000;
+      box-shadow: inset 0 0 12px #000;
       padding: 0.7rem 0.8rem;
       font-family: "Trebuchet MS", Verdana, sans-serif;
       line-height: 1.26;
@@ -279,16 +324,18 @@
     }
 
     .btn {
-      border: 2px solid var(--accent);
-      background: rgba(204, 51, 34, 0.15);
-      color: #d07050;
+      border: 1px solid #67583e;
+      background: #211e19;
+      color: #c7bdab;
       padding: 0.45rem 0.8rem;
       cursor: pointer;
-      font-size: 0.85rem;
+      font: inherit;
     }
 
     .btn:hover {
-      background: rgba(204, 51, 34, 0.3);
+      color: #f1d49b;
+      border-color: #c6a15f;
+      background: #4a361d;
     }
 
     @media (max-width: 920px) {
@@ -296,21 +343,47 @@
         grid-template-columns: 1fr;
       }
 
-      .table-wrap {
-        max-height: 40vh;
+    }
+
+    @media (max-width: 700px) {
+      .page {
+        padding: 0 10px;
+        margin-top: 10px;
+      }
+
+      .shell {
+        padding: 32px 25px 114px;
+      }
+    }
+
+    @media (max-width: 500px) {
+      .hero h1 {
+        font-size: 26px;
+      }
+
+      .panel-header {
+        flex-wrap: wrap;
+      }
+
+      .selector-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .selector-row select {
+        grid-column: 1 / -1;
+        grid-row: 2;
       }
     }
   </style>
 </head>
 <body>
-  <main class="shell">
-    <section class="panel hero">
-      <div>
-        <h1>Synth Maker</h1>
-        <p>Pick up to six unique items, mark one as the base, and it combines all donor properties into that base. Remove any properties you don't want.</p>
-      </div>
-<!--      <div class="stats-pill" id="itemCountPill">Loading items...</div>-->
-    </section>
+  <div class="page">
+    <header class="hero">
+      <h1>Synth Maker</h1>
+      <p>Pick up to six unique items, mark one as the base, and it combines all donor properties into that base. Remove any properties you don't want. <br>True maximum number of properties is unknown, the highest number observed in game is 12.</p>
+    </header>
+    <div class="between-section" aria-hidden="true"></div>
+    <main class="shell">
 
     <section class="panel">
       <div class="panel-header">
@@ -336,7 +409,8 @@
       </div>
 <!--      <p style="margin-top: 0.8rem; color: var(--muted); font-size: 0.8rem;">Tooltip preview uses item metadata text formatting (level 90 used for per-level affixes).</p>-->
     </section>
-  </main>
+    </main>
+  </div>
 
   <script src="./data/items.js"></script>
   <script src="./data/item_metadata.js"></script>
@@ -799,7 +873,7 @@
           mainEl.innerHTML = "";
           affixEl.innerHTML = "";
           dividerEl.style.display = "none";
-          return;
+          return 0;
         }
 
         const withBase = applyBaseMetadata(item);
@@ -819,7 +893,7 @@
           if (MAIN_AFFIX_KEYS.has(affix)) {
             mainLines.push(lineInfo[0]);
           } else {
-            affixLines.push(lineInfo[0]);
+            affixLines.push(...lineInfo[0].split("<br>"));
           }
         });
 
@@ -829,6 +903,7 @@
         mainEl.innerHTML = mainLines.join("<br>");
         affixEl.innerHTML = affixLines.join("<br>");
         dividerEl.style.display = (mainLines.length > 0 && affixLines.length > 0) ? "block" : "none";
+        return affixLines.length;
       }
 
       function mergeAffixes(baseAffixes, donorAffixes) {
@@ -1012,7 +1087,7 @@
           return;
         }
 
-        renderTooltipPreview(result.mergedItem);
+        const propertyCount = renderTooltipPreview(result.mergedItem);
         latestResult = result.mergedItem;
 
           // Show base and donor item names below main affixes
@@ -1023,6 +1098,7 @@
             if (result.donors && result.donors.length > 0) {
               html += "<br><b>Donors:</b> " + result.donors.map(d => d.name).join(", ");
             }
+            html += `<br><b>Property count:</b> ${propertyCount}`;
             html += "</div>";
             namesList.innerHTML = html;
           }
